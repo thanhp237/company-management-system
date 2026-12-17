@@ -60,6 +60,7 @@ if (
         path.startsWith("/webjars/") ||
         path.equals("/css/shared/main.css") ||
         path.equals("/api/v1/auth/login") ||
+        path.equals("/api/v1/auth/refresh") ||
         path.equals("/api/v1/auth/health")
 ) {
     filterChain.doFilter(request, response);
@@ -70,7 +71,9 @@ if (
             String jwt = getJwtFromRequest(request);
             
             // Validate and process token
-            if (StringUtils.hasText(jwt) && tokenProvider.validateToken(jwt)) {
+            // Only ACCESS tokens authenticate requests; a refresh token must not be usable as an access token.
+            if (StringUtils.hasText(jwt) && tokenProvider.validateToken(jwt)
+                    && "ACCESS".equals(tokenProvider.getTokenType(jwt))) {
                 String username = tokenProvider.getUsernameFromToken(jwt);
                 var userDetails = userDetailsService.loadUserByUsername(username);
                 

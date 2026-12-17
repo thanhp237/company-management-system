@@ -85,6 +85,14 @@ public class JwtTokenProvider {
     }
     
     /**
+     * Token type claim: ACCESS or REFRESH.
+     */
+    public String getTokenType(String token) {
+        Object type = getAllClaimsFromToken(token).get("type");
+        return type == null ? null : type.toString();
+    }
+
+    /**
      * Validate JWT token signature and expiration
      */
     public boolean validateToken(String token) {

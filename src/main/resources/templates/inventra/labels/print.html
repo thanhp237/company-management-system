@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="vi"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{inventra/fragments :: head('In tem')}"></head>
+<body>
+<div class="no-print">
+    <th:block th:insert="~{layouts/navbar}"></th:block>
+    <div sec:authorize="isAuthenticated()">
+        <th:block th:insert="~{layouts/sidebar}"></th:block>
+    </div>
+</div>
+
+<main class="admin-workspace with-sidebar product-workspace">
+    <div class="management-page product-page">
+        <div class="management-taskbar product-taskbar no-print">
+            <div>
+                <p class="management-eyebrow">Hàng hoá &amp; kho / In tem</p>
+                <h1 th:text="${type == 'product'} ? 'Tem mã vạch hàng hoá' : (${type == 'warehouse'} ? 'Tem QR vị trí kho' : 'Tem QR lô hàng')">In tem</h1>
+                <p class="management-subtitle">Chọn số tem rồi bấm In. Khổ in theo cài đặt máy in (A4 hoặc giấy decal).</p>
+            </div>
+            <div class="management-actions">
+                <a class="btn btn-outline-secondary management-secondary-action" th:href="${backUrl}">
+                    <i class="fas fa-arrow-left"></i><span>Quay lại</span>
+                </a>
+            </div>
+        </div>
+
+        <form class="inv-import no-print" method="get" th:action="@{/inventra/labels/print}">
+            <input type="hidden" name="type" th:value="${type}">
+            <input type="hidden" name="id" th:value="${id}">
+            <label for="copies"><strong>Số tem</strong></label>
+            <input id="copies" type="number" name="copies" min="1" max="60" th:value="${copies}" style="width: 90px" class="form-control form-control-sm">
+            <button type="submit" class="inv-btn">Cập nhật</button>
+            <button type="button" class="inv-btn primary" onclick="window.print()"><i class="fas fa-print"></i> In</button>
+        </form>
+
+        <div class="inv-label-sheet">
+            <div class="inv-label" th:each="i : ${copyRange}" th:classappend="${type != 'product'} ? ' qr'">
+                <strong th:text="${title}">Tên</strong>
+                <img th:src="${imageUrl}" th:alt="${code}">
+                <span th:text="${subtitle}">Mã</span>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

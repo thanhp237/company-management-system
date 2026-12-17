@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="vi"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{inventra/fragments :: head(${product.name})}"></head>
+<body>
+<th:block th:insert="~{layouts/navbar}"></th:block>
+<div sec:authorize="isAuthenticated()">
+    <th:block th:insert="~{layouts/sidebar}"></th:block>
+</div>
+
+<main class="admin-workspace with-sidebar product-workspace">
+    <div class="management-page product-page">
+        <div class="management-taskbar product-taskbar">
+            <div>
+                <p class="management-eyebrow">Hàng hoá &amp; kho / Danh mục hàng hoá</p>
+                <h1 th:text="${product.name}">Tên hàng hoá</h1>
+                <p class="management-subtitle">
+                    <span class="product-code" th:text="${product.productCode}">SKU</span>
+                    <span th:if="${product.productKind != null}" th:text="' · ' + ${product.productKind.label}"></span>
+                    <span th:if="${product.lotManaged == true}"> · Quản lý theo lô</span>
+                </p>
+            </div>
+            <div class="management-actions">
+                <a class="btn btn-outline-secondary management-secondary-action" th:href="@{/products}">
+                    <i class="fas fa-arrow-left"></i><span>Danh sách</span>
+                </a>
+                <a class="btn btn-primary management-primary-action" th:href="@{/products/add(id=${product.id})}"
+                   sec:authorize="hasAnyRole('SALES_MANAGER','MANAGER','ADMIN')">
+                    <i class="fas fa-pen"></i><span>Sửa</span>
+                </a>
+            </div>
+        </div>
+
+        <th:block th:replace="~{inventra/fragments :: flash}"></th:block>
+
+        <div class="inv-grid-2">
+            <div>
+                <section class="inv-card">
+                    <div class="inv-card-header">
+                        <h2><i class="fas fa-warehouse me-2"></i>Tồn theo kho</h2>
+                        <span class="inv-muted">Tổng: <span th:replace="~{inventra/fragments :: qty(${totalOnHand})}">0</span>
+                            <span th:text="${product.unit}">Cái</span></span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="product-table">
+                            <thead>
+                            <tr>
+                                <th>Kho</th>
+                                <th>Tồn</th>
+                                <th>Min / Max</th>
+                                <th>Trạng thái</th>
+                                <th th:if="${canEditLimits}" class="text-end">Đặt ngưỡng</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="row : ${stockRows}">
+                                <td>
+                                    <a th:href="@{/inventra/warehouses/{id}(id=${row.warehouse.id})}" class="product-code" th:text="${row.warehouse.code}">KHO</a>
+                                    <small class="d-block inv-muted" th:text="${row.warehouse.name}">Tên kho</small>
+                                </td>
+                                <td><span th:replace="~{inventra/fragments :: qty(${row.onHand})}">0</span></td>
+                                <td class="inv-qty">
+                                    <span th:replace="~{inventra/fragments :: qty(${row.minQty})}">0</span> /
+                                    <span th:replace="~{inventra/fragments :: qty(${row.maxQty})}">0</span>
+                                </td>
+                                <td><span th:replace="~{inventra/fragments :: stockBadge(${row.stockStatus})}">Còn hàng</span></td>
+                                <td th:if="${canEditLimits}" class="text-end">
+                                    <form class="inv-inline-form" method="post" th:action="@{/inventra/stock/{id}/limits(id=${row.id})}">
+                                        <input type="hidden" name="back" th:value="@{/products/{id}(id=${product.id})}">
+                                        <input type="number" name="minQty" min="0" step="0.01" th:value="${row.minQty}" aria-label="Tồn tối thiểu">
+                                        <input type="number" name="maxQty" min="0" step="0.01" th:value="${row.maxQty}" aria-label="Tồn tối đa">
+                                        <button type="submit">Lưu</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            <tr th:if="${#lists.isEmpty(stockRows)}">
+                                <td th:colspan="${canEditLimits ? 5 : 4}">
+                                    <div class="product-empty">
+                                        <i class="fas fa-box-open"></i>
+                                        <span>Hàng hoá chưa gán kho nào (hoặc không thuộc kho bạn phụ trách).</span>
+                                    </div>
+                                </td>
+                            </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section class="inv-card">
+                    <div class="inv-card-header"><h2>Thông tin hàng hoá</h2></div>
+                    <div class="inv-card-body">
+                        <dl class="inv-facts">
+                            <dt>Danh mục</dt><dd th:text="${product.category ?: '—'}">Camera</dd>
+                            <dt>Đơn vị tính</dt><dd th:text="${product.unit ?: 'Chưa nhập'}">Cái</dd>
+                            <dt>Đơn giá</dt><dd th:text="${#numbers.formatDecimal(product.unitPrice, 0, 'COMMA', 0, 'POINT')} + ' ₫'">0</dd>
+                            <dt>Kinh doanh</dt>
+                            <dd><span class="product-status" th:classappend="${product.active == true} ? ' active' : ' inactive'"
+                                      th:text="${product.active == true ? 'Đang kinh doanh' : 'Ngừng kinh doanh'}">Đang KD</span></dd>
+                            <dt>Mô tả</dt><dd th:text="${product.description ?: '—'}">—</dd>
+                        </dl>
+                    </div>
+                </section>
+            </div>
+
+            <aside class="inv-card">
+                <div class="inv-card-header"><h2><i class="fas fa-barcode me-2"></i>Mã vạch</h2></div>
+                <div class="inv-card-body inv-code-preview">
+                    <img th:src="@{/inventra/labels/product/{id}.png(id=${product.id})}" th:alt="'Mã vạch ' + ${barcode}" width="320">
+                    <span class="inv-code-text" th:text="${barcode}">SP-001</span>
+                    <a class="inv-btn primary" th:href="@{/inventra/labels/print(type='product', id=${product.id})}"
+                       sec:authorize="hasAnyRole('ADMIN','WAREHOUSE_MANAGER','WAREHOUSE_KEEPER')">
+                        <i class="fas fa-print"></i> In tem
+                    </a>
+                </div>
+            </aside>
+        </div>
+    </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

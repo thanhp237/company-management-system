@@ -2,6 +2,8 @@ package com.group3.company_management.core.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -12,6 +14,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.group3.company_management.inventra.entity.ProductKind;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -54,6 +57,24 @@ public class Product {
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
+    // ---- Inventra: các cột mới để nullable ở DB để ddl-auto=update chạy được trên bảng đã có dữ liệu ----
+
+    /** Đơn vị tính (bắt buộc khi lưu từ form). */
+    @Column(length = 30)
+    private String unit;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "product_kind", length = 20)
+    private ProductKind productKind;
+
+    /** Hàng quản lý theo lô (có NSX/HSD). */
+    @Column(name = "lot_managed")
+    private Boolean lotManaged;
+
+    /** Mã vạch: mặc định SP-[Mã SP]. */
+    @Column(unique = true, length = 80)
+    private String barcode;
+
     @PrePersist
     protected void onCreate() {
         if (createdAt == null) {
@@ -61,6 +82,15 @@ public class Product {
         }
         if (active == null) {
             active = true;
+        }
+        if (productKind == null) {
+            productKind = ProductKind.SAN_XUAT;
+        }
+        if (lotManaged == null) {
+            lotManaged = false;
+        }
+        if (barcode == null || barcode.isBlank()) {
+            barcode = "SP-" + productCode;
         }
     }
 }

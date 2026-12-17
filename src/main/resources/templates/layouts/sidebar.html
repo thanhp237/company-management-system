@@ -102,13 +102,24 @@
                 </div>
             </div>
 
-            <a class="sidebar-link"
-               sec:authorize="hasRole('ADMIN')"
-               href="/products"
-               data-nav-match="/products">
-                <i class="fas fa-box"></i>
-                <span>Sản phẩm</span>
-            </a>
+            <div class="sidebar-group"
+                 sec:authorize="hasAnyRole('SALES','SALES_MANAGER','MANAGER','ADMIN','DIRECTOR','ACCOUNTANT','PURCHASING','WAREHOUSE_KEEPER','WAREHOUSE_MANAGER')">
+                <button class="sidebar-link sidebar-toggle collapsed"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#inventraMenu"
+                        aria-expanded="false"
+                        aria-controls="inventraMenu">
+                    <i class="fas fa-boxes-stacked"></i>
+                    <span>Hàng hoá &amp; kho</span>
+                    <i class="fas fa-chevron-down sidebar-chevron"></i>
+                </button>
+                <div class="collapse sidebar-submenu" id="inventraMenu">
+                    <a href="/products" data-nav-match="/products">Hàng hoá</a>
+                    <a href="/inventra/warehouses" data-nav-match="/inventra/warehouses">Kho</a>
+                    <a href="/inventra/lots" data-nav-match="/inventra/lots">Lô hàng</a>
+                </div>
+            </div>
             <a class="sidebar-link"
                sec:authorize="hasAnyRole('ACCOUNTANT','ADMIN')"
                href="/invoices"

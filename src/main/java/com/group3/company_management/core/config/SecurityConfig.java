@@ -64,6 +64,28 @@ public class SecurityConfig {
          * - Protected UI pages (require session authentication)
         
          */
+        /**
+         * Allowed origins of the React frontend, comma separated (app.cors.allowed-origins).
+         */
+        @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:http://localhost:5173}")
+        private String corsAllowedOrigins;
+
+        @Bean
+        public org.springframework.web.cors.CorsConfigurationSource corsConfigurationSource() {
+                org.springframework.web.cors.CorsConfiguration config = new org.springframework.web.cors.CorsConfiguration();
+                config.setAllowedOrigins(java.util.Arrays.stream(corsAllowedOrigins.split(","))
+                                .map(String::trim).filter(origin -> !origin.isEmpty()).toList());
+                config.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+                config.setAllowedHeaders(java.util.List.of("Authorization", "Content-Type", "Accept"));
+                config.setExposedHeaders(java.util.List.of("Content-Disposition"));
+                config.setAllowCredentials(false);
+                config.setMaxAge(3600L);
+                org.springframework.web.cors.UrlBasedCorsConfigurationSource source =
+                                new org.springframework.web.cors.UrlBasedCorsConfigurationSource();
+                source.registerCorsConfiguration("/api/**", config);
+                return source;
+        }
+
         @Bean
         public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
 
@@ -71,6 +93,9 @@ public class SecurityConfig {
 
                                 // Disable CSRF for simple HTML forms and JWT/API usage
                                 .csrf(csrf -> csrf.disable())
+
+                                // CORS for the separately hosted React frontend (only /api/**, see corsConfigurationSource)
+                                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
 
                                 // Use the custom Thymeleaf login page for browser users
                                 .formLogin(form -> form
@@ -106,7 +131,10 @@ public class SecurityConfig {
                                                 // Public API endpoints
                                                 .requestMatchers(
                                                                 HttpMethod.POST,
-                                                                "/api/v1/auth/login")
+                                                                "/api/v1/auth/login",
+                                                                "/api/v1/auth/refresh")
+                                                .permitAll()
+                                                .requestMatchers(HttpMethod.OPTIONS, "/api/**")
                                                 .permitAll()
 
                                                 // Public UI pages
@@ -189,8 +217,10 @@ public class SecurityConfig {
                                                 .requestMatchers("/customer", "/customer/import", "/customer/detail")
                                                 .hasAnyRole("MARKETING", "SALES_MANAGER", "MANAGER", "ADMIN")
 
-                                                .requestMatchers("/products", "/products/**")
-                                                .hasAnyRole("SALES_MANAGER", "MANAGER", "ADMIN")
+                                                // Inventra: quyền chi tiết theo từng thao tác nằm ở @PreAuthorize (InventraRoles)
+                                                .requestMatchers("/products", "/products/**", "/inventra", "/inventra/**")
+                                                .hasAnyRole("SALES", "SALES_MANAGER", "MANAGER", "ADMIN", "DIRECTOR", "ACCOUNTANT",
+                                                                "PURCHASING", "WAREHOUSE_KEEPER", "WAREHOUSE_MANAGER")
 
                                                 .requestMatchers("/quotation", "/quotation/**")
                                                 .hasAnyRole("SALES", "SALES_MANAGER", "MANAGER", "ADMIN")
