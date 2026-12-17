@@ -11,9 +11,11 @@ public interface ProductService {
 
     ProductResponse getProductById(Long id);
 
-    void createProduct(ProductRequest request);
+    ProductResponse createProduct(ProductRequest request);
 
-    void updateProduct(ProductRequest request);
+    ProductResponse updateProduct(ProductRequest request);
+
+    ProductResponse updateProductImage(Long id, org.springframework.web.multipart.MultipartFile imageFile);
 
     void updateProductStatus(ProductRequest request);
 

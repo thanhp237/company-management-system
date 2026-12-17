@@ -54,6 +54,7 @@ public class CustomLoginSuccessHandler implements AuthenticationSuccessHandler {
                 case "ROLE_SALES_MANAGER", "ROLE_MANAGER" -> "/dashboard/sales-manager";
                 case "ROLE_DIRECTOR" -> "/dashboard/director";
                 case "ROLE_CUSTOMER" -> "/dashboard/customer";
+                case "ROLE_WAREHOUSE_KEEPER", "ROLE_WAREHOUSE_MANAGER", "ROLE_PURCHASING" -> "/inventra/warehouses";
                 default -> "/dashboard";
             };
         }

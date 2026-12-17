@@ -13,6 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" th:href="@{/css/shared/main.css}">
     <link rel="stylesheet" th:href="@{/css/roles/admin/product.css}">
+    <link rel="stylesheet" th:href="@{/css/features/inventra.css}">
 </head>
 <body>
 <th:block th:insert="~{layouts/navbar}"></th:block>
@@ -24,12 +25,13 @@
     <div class="management-page product-page">
         <div class="management-taskbar product-taskbar">
             <div>
-                <p class="management-eyebrow">Quản lý sản phẩm</p>
-                <h1>Danh mục sản phẩm</h1>
-                <p class="management-subtitle">Theo dõi sản phẩm, danh mục, giá bán và trạng thái kinh doanh.</p>
+                <p class="management-eyebrow">Hàng hoá &amp; kho</p>
+                <h1>Danh mục hàng hoá</h1>
+                <p class="management-subtitle">Theo dõi hàng hoá, giá bán, tồn kho theo từng kho và trạng thái kinh doanh.</p>
             </div>
             <div class="management-actions">
-                <a class="btn btn-primary management-primary-action" th:href="@{/products/add}">
+                <a class="btn btn-primary management-primary-action" th:href="@{/products/add}"
+                   sec:authorize="hasAnyRole('SALES_MANAGER','MANAGER','ADMIN','WAREHOUSE_KEEPER','WAREHOUSE_MANAGER')">
                     <i class="fas fa-plus"></i>
                     <span>Thêm sản phẩm</span>
                 </a>
@@ -65,7 +67,7 @@
                 <input type="text"
                        name="keyword"
                        th:value="${keyword}"
-                       placeholder="Mã, tên hoặc mô tả sản phẩm...">
+                       placeholder="Mã, tên, mã vạch hoặc danh mục...">
             </label>
             <label>
                 <span>Danh mục</span>
@@ -81,8 +83,8 @@
                 <span>Trạng thái</span>
                 <select name="status">
                     <option value="">Tất cả trạng thái</option>
-                    <option value="ACTIVE" th:selected="${status == 'ACTIVE'}">Có hàng</option>
-                    <option value="INACTIVE" th:selected="${status == 'INACTIVE'}">Ngừng bán</option>
+                    <option value="ACTIVE" th:selected="${status == 'ACTIVE'}">Đang kinh doanh</option>
+                    <option value="INACTIVE" th:selected="${status == 'INACTIVE'}">Ngừng kinh doanh</option>
                 </select>
             </label>
             <button class="product-filter-button" type="submit" title="Lọc sản phẩm" aria-label="Lọc sản phẩm">
@@ -102,8 +104,9 @@
                         <th>Mã sản phẩm</th>
                         <th>Tên sản phẩm</th>
                         <th>Danh mục</th>
-                        <th>Mô tả</th>
+                        <th>ĐVT</th>
                         <th>Đơn giá</th>
+                        <th>Tồn kho</th>
                         <th>Trạng thái</th>
                         <th class="text-end">Thao tác</th>
                     </tr>
@@ -122,28 +125,42 @@
                                      th:if="${product.imageUrl != null and !#strings.isEmpty(product.imageUrl)}"
                                      th:src="${product.imageUrl}"
                                      th:alt="${product.name}">
-                                <strong th:text="${product.name}">MacBook Pro M3</strong>
+                                <a class="text-reset text-decoration-none" th:href="@{/products/{id}(id=${product.id})}">
+                                    <strong th:text="${product.name}">MacBook Pro M3</strong>
+                                    <small class="d-block inv-muted" th:if="${product.productKind != null}" th:text="${product.productKind.label}">Sản xuất</small>
+                                </a>
                             </div>
                         </td>
                         <td th:text="${product.category != null ? product.category : 'Chưa có'}">Danh mục</td>
-                        <td>
-                            <span class="product-description" th:text="${product.description != null ? product.description : 'Chưa có mô tả'}">Mô tả</span>
-                        </td>
+                        <td th:text="${product.unit != null ? product.unit : '—'}">Cái</td>
                         <td>
                             <strong th:text="${#numbers.formatDecimal(product.unitPrice, 0, 'COMMA', 2, 'POINT')}">0</strong>
+                        </td>
+                        <td th:with="summary=${stockSummaries != null ? stockSummaries.get(product.id) : null}">
+                            <th:block th:if="${summary != null and summary.warehouseCount > 0}">
+                                <span th:replace="~{inventra/fragments :: qty(${summary.totalOnHand})}">0</span>
+                                <small class="d-block inv-muted" th:text="${summary.warehouseCount + ' kho'}">1 kho</small>
+                                <span th:replace="~{inventra/fragments :: stockBadge(${summary.worstStatus})}">Còn hàng</span>
+                            </th:block>
+                            <span th:if="${summary == null or summary.warehouseCount == 0}" class="inv-muted">Không quản kho</span>
                         </td>
                         <td>
                             <span class="product-status"
                                   th:classappend="${product.active == true} ? ' active' : ' inactive'"
-                                  th:text="${product.active == true ? 'Có hàng' : 'Ngừng bán'}">Có hàng</span>
+                                  th:text="${product.active == true ? 'Đang KD' : 'Ngừng KD'}">Đang KD</span>
                         </td>
                         <td>
                             <div class="product-row-actions">
-                                <a th:href="@{/products/add(id=${product.id})}" title="Sửa sản phẩm" aria-label="Sửa sản phẩm">
+                                <a th:href="@{/products/{id}(id=${product.id})}" title="Xem tồn kho &amp; mã vạch" aria-label="Xem chi tiết">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                <a th:href="@{/products/add(id=${product.id})}" title="Sửa sản phẩm" aria-label="Sửa sản phẩm"
+                                   sec:authorize="hasAnyRole('SALES_MANAGER','MANAGER','ADMIN')">
                                     <i class="fas fa-pen"></i>
                                 </a>
                                 <a th:href="@{/products/delete/{id}(id=${product.id})}"
                                    th:if="${product.active == true}"
+                                   sec:authorize="hasAnyRole('SALES_MANAGER','MANAGER','ADMIN')"
                                    class="danger"
                                    title="Ngừng bán sản phẩm"
                                    aria-label="Ngừng bán sản phẩm"
@@ -154,7 +171,7 @@
                         </td>
                     </tr>
                     <tr th:if="${#lists.isEmpty(products)}">
-                        <td colspan="7">
+                        <td colspan="8">
                             <div class="product-empty">
                                 <i class="fas fa-box-open"></i>
                                 <span>Không tìm thấy sản phẩm phù hợp.</span>

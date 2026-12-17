@@ -17,12 +17,16 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     boolean existsByProductCodeIgnoreCase(String productCode);
     boolean existsByProductCodeIgnoreCaseAndIdNot(String productCode, Long id);
 
+    boolean existsByBarcodeIgnoreCase(String barcode);
+    boolean existsByBarcodeIgnoreCaseAndIdNot(String barcode, Long id);
+
     @Query("""
             SELECT p FROM Product p
             WHERE (:keyword IS NULL OR :keyword = ''
                 OR LOWER(p.productCode) LIKE LOWER(CONCAT('%', :keyword, '%'))
                 OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
-                OR LOWER(p.category) LIKE LOWER(CONCAT('%', :keyword, '%')))
+                OR LOWER(p.category) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                OR LOWER(COALESCE(p.barcode, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
             AND (:category IS NULL OR :category = '' OR LOWER(p.category) = LOWER(:category))
             AND (:active IS NULL OR p.active = :active)
             """)

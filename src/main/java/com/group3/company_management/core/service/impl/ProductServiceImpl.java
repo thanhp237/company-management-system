@@ -5,6 +5,9 @@ import com.group3.company_management.core.dto.ProductResponse;
 import com.group3.company_management.core.entity.Product;
 import com.group3.company_management.core.repository.ProductRepository;
 import com.group3.company_management.core.service.ProductService;
+import com.group3.company_management.inventra.entity.ProductKind;
+import com.group3.company_management.inventra.service.InventraCodes;
+import com.group3.company_management.inventra.service.ProductStockService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -44,6 +47,7 @@ public class ProductServiceImpl implements ProductService {
     );
 
     private final ProductRepository productRepository;
+    private final ProductStockService productStockService;
 
     @Override
     @Transactional(readOnly = true)
@@ -71,7 +75,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
-    public void createProduct(ProductRequest request) {
+    public ProductResponse createProduct(ProductRequest request) {
         String productCode = normalizeRequired(request.getProductCode(), "Vui lòng nhập mã sản phẩm")
                 .toUpperCase(Locale.ROOT);
         String name = normalizeRequired(request.getName(), "Vui lòng nhập tên sản phẩm");
@@ -80,6 +84,11 @@ public class ProductServiceImpl implements ProductService {
 
         if (productRepository.existsByProductCodeIgnoreCase(productCode)) {
             throw new IllegalArgumentException("Mã sản phẩm đã tồn tại");
+        }
+        String unit = normalizeUnit(request.getUnit());
+        String barcode = normalizeBarcode(request.getBarcode(), productCode);
+        if (productRepository.existsByBarcodeIgnoreCase(barcode)) {
+            throw new IllegalArgumentException("Mã vạch " + barcode + " đã được dùng cho hàng hoá khác");
         }
 
         Product product = Product.builder()
@@ -90,13 +99,19 @@ public class ProductServiceImpl implements ProductService {
                 .imageUrl(storeProductImage(request.getImageFile(), null))
                 .unitPrice(unitPrice)
                 .active(request.getActive() == null || request.getActive())
+                .unit(unit)
+                .productKind(request.getProductKind() == null ? ProductKind.SAN_XUAT : request.getProductKind())
+                .lotManaged(Boolean.TRUE.equals(request.getLotManaged()))
+                .barcode(barcode)
                 .build();
 
-        productRepository.save(product);
+        Product saved = productRepository.save(product);
+        productStockService.syncWarehouses(saved, request.getWarehouses());
+        return ProductResponse.fromEntity(saved);
     }
 
     @Override
-    public void updateProduct(ProductRequest request) {
+    public ProductResponse updateProduct(ProductRequest request) {
         Long id = normalizeRequired(request.getId(), "Thiếu mã sản phẩm");
         Product product = findProductById(id);
         String productCode = normalizeRequired(request.getProductCode(), "Vui lòng nhập mã sản phẩm")
@@ -108,6 +123,17 @@ public class ProductServiceImpl implements ProductService {
         if (productRepository.existsByProductCodeIgnoreCaseAndIdNot(productCode, id)) {
             throw new IllegalArgumentException("Mã sản phẩm đã tồn tại");
         }
+        String unit = normalizeUnit(request.getUnit());
+        String requestedBarcode = normalizeOptional(request.getBarcode());
+        boolean usesDefaultBarcode = product.getBarcode() == null
+                || product.getBarcode().equals(InventraCodes.productBarcode(product.getProductCode()));
+        if (usesDefaultBarcode && product.getBarcode() != null && product.getBarcode().equals(requestedBarcode)) {
+            requestedBarcode = null; // mã vạch mặc định đi theo mã sản phẩm
+        }
+        String barcode = normalizeBarcode(requestedBarcode, productCode);
+        if (productRepository.existsByBarcodeIgnoreCaseAndIdNot(barcode, id)) {
+            throw new IllegalArgumentException("Mã vạch " + barcode + " đã được dùng cho hàng hoá khác");
+        }
 
         product.setProductCode(productCode);
         product.setName(name);
@@ -116,7 +142,23 @@ public class ProductServiceImpl implements ProductService {
         product.setImageUrl(storeProductImage(request.getImageFile(), product.getImageUrl()));
         product.setUnitPrice(unitPrice);
         product.setActive(request.getActive() == null || request.getActive());
+        product.setUnit(unit);
+        product.setProductKind(request.getProductKind() == null ? ProductKind.SAN_XUAT : request.getProductKind());
+        product.setLotManaged(Boolean.TRUE.equals(request.getLotManaged()));
+        product.setBarcode(barcode);
         productRepository.save(product);
+        productStockService.syncWarehouses(product, request.getWarehouses());
+        return ProductResponse.fromEntity(product);
+    }
+
+    @Override
+    public ProductResponse updateProductImage(Long id, MultipartFile imageFile) {
+        Product product = findProductById(id);
+        if (imageFile == null || imageFile.isEmpty()) {
+            throw new IllegalArgumentException("Vui lòng chọn ảnh");
+        }
+        product.setImageUrl(storeProductImage(imageFile, product.getImageUrl()));
+        return ProductResponse.fromEntity(productRepository.save(product));
     }
 
     @Override
@@ -157,6 +199,25 @@ public class ProductServiceImpl implements ProductService {
                 .filter(item -> item.equalsIgnoreCase(normalized))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Danh mục sản phẩm không hợp lệ"));
+    }
+
+    private String normalizeUnit(String unit) {
+        String normalized = normalizeRequired(unit, "Vui lòng nhập đơn vị tính");
+        if (normalized.length() > 30) {
+            throw new IllegalArgumentException("Đơn vị tính tối đa 30 ký tự");
+        }
+        return normalized;
+    }
+
+    private String normalizeBarcode(String barcode, String productCode) {
+        String normalized = normalizeOptional(barcode);
+        if (normalized == null) {
+            normalized = InventraCodes.productBarcode(productCode);
+        }
+        if (!InventraCodes.BARCODE.matcher(normalized).matches()) {
+            throw new IllegalArgumentException("Mã vạch chỉ gồm ký tự không dấu, không khoảng trắng (tối đa 80 ký tự)");
+        }
+        return normalized;
     }
 
     private BigDecimal normalizePrice(BigDecimal unitPrice) {
